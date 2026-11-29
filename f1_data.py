@@ -38,6 +38,15 @@ OPENF1_BASE = "https://api.openf1.org/v1"
 COOLDOWN_DEFAULT_S = 60
 COOLDOWN_MAX_S = 600
 
+# Per attempt, (connect, read) in seconds. Measured from a wall on 2026-11-29,
+# every server answered in under half a second -- Jolpica 0.08-0.40 s, ESPN's
+# 850 kB season scoreboard 0.2 s -- so these leave twenty times that. With one
+# retry each (the Retry below), a server that takes the connection and then
+# says nothing costs two read timeouts, 20 s, where four attempts at 30 s cost
+# two minutes; a black-holed one costs 10 s. Read at call time, not bound as a
+# default argument.
+HTTP_TIMEOUT = (5, 10)
+
 
 def _retry_after_seconds(response: Any) -> Optional[float]:
     """The wait a response's Retry-After header asks for, in seconds, or None.
@@ -76,9 +85,14 @@ class F1DataSource:
         # not retried at all: both feed the host's cool-down instead
         # (_fetch_json). raise_on_status=False hands back the last answer once
         # the retries are spent, so its status and its Retry-After can be read.
+        # A connection that fails, or a server that goes silent, is retried
+        # once (connect=1, read=1): once covers a stale keep-alive connection
+        # or a blip, and more only multiplies HTTP_TIMEOUT.
         self.session = requests.Session()
         retry_strategy = Retry(
             total=3,
+            connect=1,
+            read=1,
             backoff_factor=1,
             status_forcelist=[500, 502, 503, 504],
             allowed_methods=["GET"],
@@ -165,7 +179,7 @@ class F1DataSource:
         return isinstance(detail, str) and "no results found" in detail.lower()
 
     def _fetch_json(self, url: str, params: Dict = None,
-                    timeout: int = 30) -> Optional[Dict]:
+                    timeout: Optional[Any] = None) -> Optional[Dict]:
         """Fetch JSON from a URL with error handling.
 
         OpenF1 answers an *empty result set* with ``404 {"detail": "No results
@@ -186,6 +200,8 @@ class F1DataSource:
             logger.debug("Not asking %s for %s: %.0fs left of its cool-down",
                          host, url, wait)
             return None
+        if timeout is None:
+            timeout = HTTP_TIMEOUT
         try:
             response = self.session.get(url, params=params, timeout=timeout)
             response.raise_for_status()

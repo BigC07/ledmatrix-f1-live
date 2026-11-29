@@ -7,6 +7,23 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.2] - 2026-11-29
+
+### Fixed
+
+- **A server that takes the connection and then says nothing costs 20 seconds, not two minutes.**
+  1.13.1 stopped the plugin waiting out `Retry-After`, but each request still waited up to 30 s
+  for an answer and urllib3 tried four times, so a silent server held `update()` -- and with it
+  the live board -- for about two minutes per refresh before the cool-down could take over.
+- Each attempt now waits 5 s to connect and 10 s for an answer (`HTTP_TIMEOUT`), and a failed
+  connection or a silent server is tried once more, not three times: 20 s for a silent server and
+  10 s for one that never accepts the connection, measured. Every server the plugin reads answered
+  in under half a second when measured, so that leaves twenty times the room.
+- One retry stays on purpose: a connection dropped once -- a stale keep-alive, a blip -- is
+  retried and its answer used, rather than costing the rest of the refresh.
+- Nothing changes while servers answer. A 5xx is still retried three times on the 2 s / 4 s
+  backoff, and the cool-down is as in 1.13.1.
+
 ## [1.13.1] - 2026-11-29
 
 ### Fixed

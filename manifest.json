@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.1",
+  "version": "1.13.2",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.13.2",
+      "released": "2026-11-29",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "A server that takes the connection and then says nothing now costs 20 seconds, not two minutes. Each request waited up to 30 s for an answer and urllib3 tried four times, so a silent server held update() -- and the live board with it -- for about two minutes per refresh before 1.13.1's cool-down could take over. Each attempt now waits 5 s to connect and 10 s for an answer, and a failed connection or a silent server is tried once more instead of three times: 20 s for a silent server and 10 s for one that never accepts the connection, measured. Every server the plugin reads answered in under half a second when measured. A connection dropped once is still retried and its answer used. Nothing changes while servers answer."
+    },
     {
       "version": "1.13.1",
       "released": "2026-11-29",
