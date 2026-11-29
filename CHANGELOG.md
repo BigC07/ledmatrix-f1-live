@@ -7,6 +7,26 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.1] - 2026-11-29
+
+### Fixed
+
+- **A failing data server can no longer hold the plugin up for minutes.** On 2026-11-28 Jolpica
+  answered 502 for at least half an hour, with `Retry-After: 60`. The retry policy honoured the
+  header in line: urllib3 slept 60 s before each of its three retries, so every failing request
+  took three minutes, and the sprint lookup walks back through five rounds. `update()` slept for
+  over fifteen minutes at a time, and F1 data stopped for over half an hour. `update()` drives the
+  live board too, so during a race the board would have stopped with it.
+- `Retry-After` is no longer slept on. A 5xx is still retried, on urllib3's short backoff (2 s,
+  then 4 s); a 429 is not retried at all.
+- A server that fails -- a 429, a 5xx once the retries are spent, or no answer -- is left alone:
+  nothing is sent to it for 60 s, or for as long as its `Retry-After` asks, ten minutes at most.
+  Requests for it in the meantime return at once, so an outage costs one failed request per
+  refresh instead of one per round, and logs one ERROR line, which says how long the server is
+  left alone. Each server has its own wait, and the cards keep their last good data meanwhile.
+- Nothing changes while every server answers. A 404 is still about the resource, not the server,
+  and leaves it alone.
+
 ## [1.13.0] - 2026-11-07
 
 ### Added

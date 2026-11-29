@@ -12,6 +12,7 @@ import logging
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -25,6 +26,34 @@ logger = logging.getLogger(__name__)
 ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/racing/f1"
 JOLPI_BASE = "https://api.jolpi.ca/ergast/f1"
 OPENF1_BASE = "https://api.openf1.org/v1"
+
+# A host that fails -- a 429, a 5xx once the retries are spent, or no answer at
+# all -- is left alone for a while rather than asked again by the very next
+# fetch: at least COOLDOWN_DEFAULT_S, longer if its Retry-After asks for it,
+# never more than COOLDOWN_MAX_S. The wait is a time before which nothing is
+# sent, never a sleep: update() also drives the live board, so it must not
+# block on a server. On 2026-11-28 Jolpica's 502s carried Retry-After: 60,
+# urllib3 slept that before each retry, and the sprint lookup's walk back
+# through five rounds held update() for over fifteen minutes.
+COOLDOWN_DEFAULT_S = 60
+COOLDOWN_MAX_S = 600
+
+
+def _retry_after_seconds(response: Any) -> Optional[float]:
+    """The wait a response's Retry-After header asks for, in seconds, or None.
+
+    Either form the RFC allows, seconds or an HTTP date, read by urllib3's own
+    parser. A header that will not parse counts as no header.
+    """
+    headers = getattr(response, "headers", None)
+    value = headers.get("Retry-After") if headers is not None else None
+    if not isinstance(value, str):
+        return None
+    try:
+        return float(Retry().parse_retry_after(value))
+    except Exception:  # InvalidHeader, or a date mktime cannot represent
+        return None
+
 
 class F1DataSource:
     """Fetches and processes F1 data from ESPN, Jolpi, and OpenF1 APIs."""
@@ -40,13 +69,21 @@ class F1DataSource:
         self.cache_manager = cache_manager
         self.config = config or {}
 
-        # HTTP session with retry logic
+        # HTTP session with retry logic. A 5xx is retried on urllib3's short
+        # backoff (0, 2, 4 s). Retry-After is never slept on in line -- urllib3
+        # sleeps as long as the header asks (six hours at most on 2.7, with no
+        # limit on 1.26) while update() holds the plugin's lock -- and a 429 is
+        # not retried at all: both feed the host's cool-down instead
+        # (_fetch_json). raise_on_status=False hands back the last answer once
+        # the retries are spent, so its status and its Retry-After can be read.
         self.session = requests.Session()
         retry_strategy = Retry(
             total=3,
             backoff_factor=1,
-            status_forcelist=[429, 500, 502, 503, 504],
+            status_forcelist=[500, 502, 503, 504],
             allowed_methods=["GET"],
+            respect_retry_after_header=False,
+            raise_on_status=False,
         )
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("https://", adapter)
@@ -55,6 +92,8 @@ class F1DataSource:
             "User-Agent": "LEDMatrix/1.0 (+https://github.com/ChuckBuilds/LEDMatrix)",
             "Accept": "application/json",
         })
+        # host -> time.monotonic() before which it is not asked again
+        self._cooldown_until: Dict[str, float] = {}
 
         # Cache durations in seconds
         self._cache_durations = {
@@ -136,7 +175,17 @@ class F1DataSource:
         race weekends wrote ~60 spurious ERROR lines a day to the journal,
         which both buries genuine failures and is pointless SD-card wear.
         Real failures (5xx, timeouts, connection errors) still log at ERROR.
+
+        A host in its cool-down is not asked at all: the fetch returns None at
+        once and says so at DEBUG, so an outage writes one ERROR line, not one
+        per request (COOLDOWN_DEFAULT_S says why).
         """
+        host = urlsplit(url).netloc
+        wait = self._cooldown_until.get(host, 0.0) - time.monotonic()
+        if wait > 0:
+            logger.debug("Not asking %s for %s: %.0fs left of its cool-down",
+                         host, url, wait)
+            return None
         try:
             response = self.session.get(url, params=params, timeout=timeout)
             response.raise_for_status()
@@ -145,12 +194,28 @@ class F1DataSource:
             # Must precede RequestException -- HTTPError is a subclass.
             if self._is_openf1_empty_result(url, e.response):
                 logger.debug("No data available yet for %s: %s", url, e)
+                return None
+            status = getattr(e.response, "status_code", None)
+            if status == 429 or (isinstance(status, int) and status >= 500):
+                self._cool_down(host, url, e, e.response)
             else:
                 logger.error("API request failed for %s: %s", url, e)
+            return None
+        except (requests.ConnectionError, requests.Timeout) as e:
+            self._cool_down(host, url, e)
             return None
         except requests.RequestException as e:
             logger.error("API request failed for %s: %s", url, e)
             return None
+
+    def _cool_down(self, host: str, url: str, error: Exception,
+                   response: Any = None) -> None:
+        """Leave a failing host alone for a while, and log the failure with how long."""
+        seconds = max(COOLDOWN_DEFAULT_S,
+                      min(_retry_after_seconds(response) or 0, COOLDOWN_MAX_S))
+        self._cooldown_until[host] = time.monotonic() + seconds
+        logger.error("API request failed for %s: %s -- not asking %s again for %ds",
+                     url, error, host, seconds)
 
     def _fallback_previous_season(self, method_name: str, season: int,
                                    default_return=None, **kwargs):

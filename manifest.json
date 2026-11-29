@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.13.1",
+      "released": "2026-11-29",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "A failing data server can no longer hold the plugin up for minutes. On 2026-11-28 Jolpica answered 502 with Retry-After: 60 for half an hour; the retry policy slept that before each of its three retries, the sprint lookup walks back five rounds, and update() -- which also drives the live board -- slept for over fifteen minutes. Retry-After is no longer slept on: a 5xx is still retried on urllib3's short backoff, a 429 is not retried, and a server that fails is left alone for 60 s, or as long as its Retry-After asks up to ten minutes, while the cards keep their last good data. Nothing changes while every server answers."
+    },
     {
       "version": "1.13.0",
       "released": "2026-11-07",
@@ -138,7 +144,7 @@
       "notes": "The first release under its own name and repository, by BigC07: a fork of ChuckBuilds' F1 Scoreboard 1.8.6, maintained since 2026-09-07. Live timing from F1's own feed: live boards for the race, qualifying and practice, with the interval to the car ahead, places gained, and lapped and retired cars; red flag, safety car and virtual safety car on the live header; a purple stopwatch and the lap time for the fastest lap. After a race, a chequered winner card and the podium until the official result is published. A finished practice or qualifying stays on the ticker until the next session, and qualifying leaves when its race starts. Race rows with the full surname, 5x8 times, cleaner team logos, and drawn logos for Cadillac and Audi. Cards jumping into the scroll (the flag and winner cards) and cards repainted while they scroll need two small LEDMatrix core patches; without them the rest works."
     }
   ],
-  "last_updated": "2026-11-07",
+  "last_updated": "2026-11-29",
   "stars": 0,
   "downloads": 0,
   "verified": false,
