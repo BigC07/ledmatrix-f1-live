@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.2",
+  "version": "1.13.3",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.13.3",
+      "released": "2026-11-29",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "An answer missing a piece that failed to download is no longer cached. When the newest round failed, the recent races cached the older ones for a day, so the newest race was missing for a day. The pole counts on the driver standings walk every round's qualifying, about 22 requests, and Jolpica allows about 20 a minute (the 21st answered 429 with Retry-After: 48 when measured), so a cold walk was cut short and the undercount cached for a day -- every day since 1.13.1's cool-down. Practice cached rows without names (#1) for two hours when only the drivers request failed, and a failed newer round let an older sprint be cached as the latest. Now an incomplete answer is shown but not cached, the next refresh asks only for what is missing, and pole counts keep the last full count. Complete answers are cached as before."
+    },
     {
       "version": "1.13.2",
       "released": "2026-11-29",

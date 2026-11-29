@@ -108,6 +108,9 @@ class F1DataSource:
         })
         # host -> time.monotonic() before which it is not asked again
         self._cooldown_until: Dict[str, float] = {}
+        # season -> the last pole count every round answered for
+        # (calculate_pole_positions shows it while a walk is incomplete)
+        self._full_poles: Dict[int, Dict[str, int]] = {}
 
         # Cache durations in seconds
         self._cache_durations = {
@@ -819,12 +822,19 @@ class F1DataSource:
                 "fetch_recent_races", season, default_return=[], count=count)
 
         races = []
-        for round_num in range(current_round, max(0, current_round - count), -1):
+        rounds = range(current_round, max(0, current_round - count), -1)
+        for round_num in rounds:
             result = self.fetch_race_results(season, round_num)
             if result:
                 races.append(result)
 
-        self._set_cached(cache_key, races)
+        # Cached only when every round came back. A round that failed would
+        # stay missing for the whole cache duration -- a day, which kept the
+        # newest race out of the block for a day. The rounds that did come
+        # back are cached on their own, so the next refresh asks only for the
+        # missing one.
+        if len(races) == len(rounds):
+            self._set_cached(cache_key, races)
         return races
 
     # ─── Jolpi: Qualifying Results ─────────────────────────────────────
@@ -964,11 +974,15 @@ class F1DataSource:
         if cached is not None:
             return cached
 
-        # Try current round and work backwards to find most recent sprint
+        # Try current round and work backwards to find most recent sprint.
+        # A round that failed may have had one, so a sprint found behind it
+        # is returned but not cached as the latest.
+        newer_unknown = False
         for r in range(round_num, max(0, round_num - 5), -1):
             data = self._fetch_json(
                 f"{JOLPI_BASE}/{season}/{r}/sprint.json")
             if not data:
+                newer_unknown = True
                 continue
 
             try:
@@ -1022,12 +1036,14 @@ class F1DataSource:
                     "results": results,
                 }
 
-                self._set_cached(cache_key, parsed)
+                if not newer_unknown:
+                    self._set_cached(cache_key, parsed)
                 return parsed
 
             except (KeyError, IndexError, ValueError) as e:
                 logger.error("Error parsing sprint for %s R%d: %s",
                             season, r, e)
+                newer_unknown = True
                 continue
 
         return None
@@ -1053,6 +1069,7 @@ class F1DataSource:
 
         current_round = self._get_latest_round(season)
         poles: Dict[str, int] = {}
+        complete = current_round > 0    # 0 is no rounds yet -- or no answer
 
         for r in range(1, current_round + 1):
             quali = self.fetch_qualifying(season, r)
@@ -1063,7 +1080,18 @@ class F1DataSource:
                         if code:
                             poles[code] = poles.get(code, 0) + 1
                         break
+            else:
+                complete = False
 
+        if not complete:
+            # One request per round, and Jolpica allows about 20 a minute (a
+            # 429 with Retry-After: 48 at the 21st, measured 2026-11-29), so
+            # a cold walk is cut short and the host cooled down. Keep the
+            # last full count rather than show an undercount, and cache
+            # nothing: the rounds that came back are cached on their own, so
+            # the next refresh finishes the walk.
+            return self._full_poles.get(season, poles)
+        self._full_poles[season] = poles
         self._set_cached(cache_key, poles)
         return poles
 
@@ -1218,7 +1246,11 @@ class F1DataSource:
             "results": results,
         }
 
-        self._set_cached(cache_key, parsed)
+        # Without the drivers request the rows have no names or teams ("#1").
+        # Show them, but cache only a board that has them, or the nameless one
+        # stays for the whole cache duration, two hours.
+        if driver_info:
+            self._set_cached(cache_key, parsed)
         return parsed
 
     # ─── Helpers ───────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 # F1 Live
 
-**Version 1.13.2** (2026-11-29) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
+**Version 1.13.3** (2026-11-29) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
 
 A Formula 1 plugin for [LEDMatrix](https://github.com/ChuckBuilds/LEDMatrix) with **live timing
 from F1's own feed**: the running order during races, qualifying and practice, flags as they
@@ -85,7 +85,8 @@ shown (the podium is), and the live board is as old as the scroll's prefetch.
   A server that fails is left alone for a minute, or as long as its `Retry-After` asks up to ten,
   and the cards keep their last good data meanwhile: an outage costs one failed request per
   refresh, and a `Retry-After` is never waited out in line. A server that takes the connection
-  and then says nothing is given up on after 20 seconds.
+  and then says nothing is given up on after 20 seconds. An answer missing a piece that failed
+  is shown but not cached, so the next refresh asks for the missing piece.
 - **On the wall**, the rest is LEDMatrix's Vegas scroll, which fetches a plugin's cards shortly
   before they scroll on. With `plugins_per_cycle: 1`, cards are about 40 s old when they pass, and
   a change that comes while other plugins are on screen waits for F1's next turn. A long live board
@@ -157,6 +158,8 @@ printf WINNER > ~/LEDMatrix/plugin-repos/f1-live/alert-test
 ## Versions
 
 The short list. [CHANGELOG.md](CHANGELOG.md) has every release in full.
+
+**1.13.3** (2026-11-29): an answer missing a piece that failed to download is no longer cached, so the newest race no longer goes missing from the recent races for a day, and pole counts keep the last full count while a walk is incomplete.
 
 **1.13.2** (2026-11-29): a server that takes the connection and then says nothing is given up on after 20 seconds, not two minutes.
 

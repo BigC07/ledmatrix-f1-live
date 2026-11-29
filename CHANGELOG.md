@@ -7,6 +7,28 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.3] - 2026-11-29
+
+### Fixed
+
+- **An answer missing a piece that failed to download is no longer cached.** Four fetches build
+  one cached answer out of several requests, and each cached whatever it had:
+  - **Recent races:** when the newest round failed -- or had no result yet, since Jolpica's
+    standings can name a round before its race has one -- the older ones were cached for a day,
+    so the newest race was missing from the block for a day.
+  - **Pole counts** on the driver standings walk every round's qualifying, about 22 requests.
+    Jolpica allows about 20 a minute -- the 21st answered 429 with `Retry-After: 48` when
+    measured -- so a cold walk is cut short, and the undercount was cached for a day. Since
+    1.13.1 the cool-down ends the walk at the first 429 instead of waiting it out, which made
+    that happen every day.
+  - **Practice:** when only the drivers request failed, rows without names or teams (`#1`) were
+    cached for two hours.
+  - **Sprint:** a newer round that failed let an older sprint be cached as the latest for a day.
+- Now an incomplete answer is shown but never cached, so the next refresh asks again -- and only
+  for what is missing, because the pieces that came back are cached on their own. Pole counts
+  keep the last full count instead of showing an undercount, and a latest round that could not
+  be read no longer caches an empty count. Complete answers are cached exactly as before.
+
 ## [1.13.2] - 2026-11-29
 
 ### Fixed
