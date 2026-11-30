@@ -1,6 +1,6 @@
 # F1 Live
 
-**Version 1.13.3** (2026-11-29) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
+**Version 1.13.4** (2026-11-29) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
 
 A Formula 1 plugin for [LEDMatrix](https://github.com/ChuckBuilds/LEDMatrix) with **live timing
 from F1's own feed**: the running order during races, qualifying and practice, flags as they
@@ -86,7 +86,8 @@ shown (the podium is), and the live board is as old as the scroll's prefetch.
   and the cards keep their last good data meanwhile: an outage costs one failed request per
   refresh, and a `Retry-After` is never waited out in line. A server that takes the connection
   and then says nothing is given up on after 20 seconds. An answer missing a piece that failed
-  is shown but not cached, so the next refresh asks for the missing piece.
+  is shown but not cached, so the next refresh asks for the missing piece. The season's pole
+  counts take one request.
 - **On the wall**, the rest is LEDMatrix's Vegas scroll, which fetches a plugin's cards shortly
   before they scroll on. With `plugins_per_cycle: 1`, cards are about 40 s old when they pass, and
   a change that comes while other plugins are on screen waits for F1's next turn. A long live board
@@ -158,6 +159,8 @@ printf WINNER > ~/LEDMatrix/plugin-repos/f1-live/alert-test
 ## Versions
 
 The short list. [CHANGELOG.md](CHANGELOG.md) has every release in full.
+
+**1.13.4** (2026-11-29): pole counts on the driver standings take one request for the season instead of one per round, so counting them no longer trips Jolpica's limit of about 20 requests a minute every day.
 
 **1.13.3** (2026-11-29): an answer missing a piece that failed to download is no longer cached, so the newest race no longer goes missing from the recent races for a day, and pole counts keep the last full count while a walk is incomplete.
 

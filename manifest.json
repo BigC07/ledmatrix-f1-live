@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.3",
+  "version": "1.13.4",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.13.4",
+      "released": "2026-11-29",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "Counting poles no longer trips Jolpica's rate limit every day. The pole counts on the driver standings asked for every round's qualifying in turn, about 22 requests, where Jolpica allows about 20 a minute, so a cold count was cut short every day and the cool-down after the 429 cost that refresh's other Jolpica data too. They now take one request for the season. Jolpica's list of qualifying results in position 1 is not a list of pole sitters -- it lists everyone fastest in any segment, 44 rows for 22 races -- so only the rows in overall position 1 count, and the list is asked for 100 rows to a page, since the default of 30 would cut the season short. An incomplete answer is still never cached."
+    },
     {
       "version": "1.13.3",
       "released": "2026-11-29",

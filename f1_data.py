@@ -108,8 +108,8 @@ class F1DataSource:
         })
         # host -> time.monotonic() before which it is not asked again
         self._cooldown_until: Dict[str, float] = {}
-        # season -> the last pole count every round answered for
-        # (calculate_pole_positions shows it while a walk is incomplete)
+        # season -> the last pole count that covered every round
+        # (calculate_pole_positions shows it while an answer is incomplete)
         self._full_poles: Dict[int, Dict[str, int]] = {}
 
         # Cache durations in seconds
@@ -1052,9 +1052,12 @@ class F1DataSource:
 
     def calculate_pole_positions(self, season: int = None) -> Dict[str, int]:
         """
-        Count pole positions per driver for the season.
+        Count pole positions per driver for the season, in one request.
 
-        Iterates qualifying results and counts position=1 for each driver.
+        /{season}/qualifying/1.json is not a list of pole sitters: for every
+        race it lists everyone fastest in any segment, Q1, Q2 or Q3 (44 rows
+        for 22 races on 2026-11-29). Each row carries the driver's overall
+        qualifying position, and the one row in position 1 is the pole.
 
         Returns:
             Dict mapping driver code to pole count
@@ -1068,28 +1071,33 @@ class F1DataSource:
             return cached
 
         current_round = self._get_latest_round(season)
+        # Paged by rows, not races: 30 to a page unless asked, and Jolpica
+        # serves 100 at most. One row per segment is three a race at most.
+        data = self._fetch_json(f"{JOLPI_BASE}/{season}/qualifying/1.json",
+                                params={"limit": 100})
         poles: Dict[str, int] = {}
-        complete = current_round > 0    # 0 is no rounds yet -- or no answer
-
-        for r in range(1, current_round + 1):
-            quali = self.fetch_qualifying(season, r)
-            if quali and quali.get("results"):
-                for entry in quali["results"]:
-                    if entry.get("position") == 1:
-                        code = entry.get("code", "")
+        rounds = set()
+        try:
+            races = ((data or {}).get("MRData", {})
+                     .get("RaceTable", {}).get("Races", []))
+            for race in races:
+                for row in race.get("QualifyingResults", []):
+                    if str(row.get("position")) == "1":
+                        code = row.get("Driver", {}).get("code", "")
                         if code:
                             poles[code] = poles.get(code, 0) + 1
+                        rounds.add(int(race.get("round", 0)))
                         break
-            else:
-                complete = False
+        except (AttributeError, TypeError, ValueError) as e:
+            logger.error("Error parsing pole positions for %s: %s", season, e)
+            return self._full_poles.get(season, {})
 
-        if not complete:
-            # One request per round, and Jolpica allows about 20 a minute (a
-            # 429 with Retry-After: 48 at the 21st, measured 2026-11-29), so
-            # a cold walk is cut short and the host cooled down. Keep the
-            # last full count rather than show an undercount, and cache
-            # nothing: the rounds that came back are cached on their own, so
-            # the next refresh finishes the walk.
+        # 0 is no rounds yet -- or no answer from the standings
+        if current_round == 0 or not rounds.issuperset(range(1, current_round + 1)):
+            # The request failed, or the list lacks a round the standings name
+            # -- they can run ahead of the results: on 2026-11-29 they named
+            # round 22 hours before its race. Keep the last full count rather
+            # than show an undercount, and cache nothing.
             return self._full_poles.get(season, poles)
         self._full_poles[season] = poles
         self._set_cached(cache_key, poles)

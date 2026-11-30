@@ -7,6 +7,24 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.4] - 2026-11-29
+
+### Fixed
+
+- **Counting poles no longer trips Jolpica's rate limit every day.** The pole counts on the
+  driver standings asked for every round's qualifying in turn, about 22 requests, where Jolpica
+  allows about 20 a minute. A cold count was cut short every day, and the cool-down after the 429
+  cost that refresh's other Jolpica data too. The count now takes one request for the season.
+- Jolpica's list of qualifying results in position 1, `/{season}/qualifying/1.json`, is not a
+  list of pole sitters. For every race it lists everyone fastest in any segment, Q1, Q2 or Q3,
+  each with their overall qualifying position: 44 rows for 22 races on 2026-11-29, where round 2
+  lists Leclerc, who topped Q1 and qualified fourth, beside Antonelli on pole. Only the row in
+  position 1 counts. The list is paged by rows, 30 to a page unless asked, so it is asked for
+  Jolpica's maximum of 100, which holds a season.
+- A pole counts as soon as its qualifying is in that list, rather than once the standings name
+  its round. An incomplete answer is still never cached, and the last full count is shown instead
+  of an undercount.
+
 ## [1.13.3] - 2026-11-29
 
 ### Fixed
