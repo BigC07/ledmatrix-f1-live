@@ -7,6 +7,17 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.5] - 2026-12-03
+
+### Fixed
+
+- **In the off-season the driver standings show last season's poles, not 0 for every driver.**
+  From 1 January until Jolpica has the new season's standings -- it answers a season with no
+  races yet with an empty list -- the driver standings fall back to last season's final table,
+  but the pole count beside it counted the new year, which has no rounds yet. Every driver read
+  `0P` until the new season's first standings. The count now follows the season the table is
+  from: each standings entry carries its `season`.
+
 ## [1.13.4] - 2026-11-29
 
 ### Fixed

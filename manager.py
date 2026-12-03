@@ -657,9 +657,13 @@ class F1ScoreboardPlugin(BasePlugin):
         if "f1_live_driver_standings" in self.modes:
             standings = self.data_source.fetch_driver_standings()
             if standings:
-                # Calculate poles
+                # The poles of the season the table is from. From 1 January
+                # until the new season has standings this is last season's
+                # table, and counting this year's poles put 0P beside every
+                # driver. A table cached before 1.13.5 has no season: this year.
                 self._pole_positions = (
-                    self.data_source.calculate_pole_positions())
+                    self.data_source.calculate_pole_positions(
+                        standings[0].get("season")))
 
                 # Shallow copy entries before adding poles/gaps to avoid
                 # mutating the cached standings dicts

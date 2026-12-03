@@ -641,12 +641,21 @@ class F1DataSource:
             except (ValueError, TypeError):
                 pass
 
+            # The season the table is from, for the pole count beside it: from
+            # 1 January until the new season has standings, this serves last
+            # season's (the fallback above).
+            try:
+                table_season = int(standings_lists[0].get("season", season))
+            except (ValueError, TypeError):
+                table_season = season
+
             for entry in standings_lists[0].get("DriverStandings", []):
                 driver = entry.get("Driver", {})
                 constructors = entry.get("Constructors", [])
                 constructor = constructors[0] if constructors else {}
 
                 standings.append({
+                    "season": table_season,
                     "position": int(entry.get("position", 0)),
                     "points": float(entry.get("points", 0)),
                     "wins": int(entry.get("wins", 0)),
