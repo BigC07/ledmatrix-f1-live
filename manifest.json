@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.5",
+  "version": "1.13.6",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.13.6",
+      "released": "2026-12-03",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "The standings header and the championship battle cards count the season's rounds. The header's \"Rd N/M\" and the battle cards' races left, and with them the WON, NEAR or ALIVE label, took the length of the season from the calendar mode's next few sessions, five by default, or 24 with the calendar off, so they were wrong all season. They now count the season's races at Jolpica, for the season the standings are from: from 1 January, while the standings show last season's final table, the header reads last season's final round and the battle cards have no races left, where they named the new year at round 0 and gave a finished championship races still to run. When the count cannot be had, the header shows no round and the battle cards no label, rather than a wrong number."
+    },
     {
       "version": "1.13.5",
       "released": "2026-12-03",

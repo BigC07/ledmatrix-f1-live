@@ -7,6 +7,22 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.13.6] - 2026-12-03
+
+### Fixed
+
+- **The standings header and the championship battle cards count the season's rounds.** The
+  header's "Rd N/M" and the battle cards' races left, and with them the WON, NEAR or ALIVE label,
+  took the length of the season from the calendar mode's next few sessions (`max_events`, five by
+  default), or 24 with the calendar off, so they were wrong all season. They now count the
+  season's races at Jolpica, which numbers them as the standings number their rounds: 23 for 2026.
+- **In the off-season they follow the season the standings are from.** From 1 January until the
+  new season has standings, the table is last season's final one, but the header named the new
+  year at round 0 and the battle cards gave a finished championship races still to run. The header
+  now reads last season's final round, and the battle cards have no races left.
+- When the count cannot be had, the header shows no round and the battle cards no label, rather
+  than a wrong number. The count is asked for once and kept for six hours.
+
 ## [1.13.5] - 2026-12-03
 
 ### Fixed

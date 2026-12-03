@@ -1,6 +1,6 @@
 # F1 Live
 
-**Version 1.13.5** (2026-12-03) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
+**Version 1.13.6** (2026-12-03) · by [BigC07](https://github.com/BigC07) · [Changelog](CHANGELOG.md)
 
 A Formula 1 plugin for [LEDMatrix](https://github.com/ChuckBuilds/LEDMatrix) with **live timing
 from F1's own feed**: the running order during races, qualifying and practice, flags as they
@@ -159,6 +159,8 @@ printf WINNER > ~/LEDMatrix/plugin-repos/f1-live/alert-test
 ## Versions
 
 The short list. [CHANGELOG.md](CHANGELOG.md) has every release in full.
+
+**1.13.6** (2026-12-03): the standings header's "Rd N/M" and the battle cards' races left count the season's rounds, not the calendar's next few sessions.
 
 **1.13.5** (2026-12-03): in the off-season the driver standings show last season's poles instead of 0 for every driver.
 

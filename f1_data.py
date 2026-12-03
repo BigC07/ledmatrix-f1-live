@@ -711,10 +711,17 @@ class F1DataSource:
                 return self._fallback_previous_season(
                     "fetch_constructor_standings", season, default_return=[])
 
+            # The season the table is from, as fetch_driver_standings has it.
+            try:
+                table_season = int(standings_lists[0].get("season", season))
+            except (ValueError, TypeError):
+                table_season = season
+
             for entry in standings_lists[0].get("ConstructorStandings", []):
                 constructor = entry.get("Constructor", {})
 
                 standings.append({
+                    "season": table_season,
                     "position": int(entry.get("position", 0)),
                     "points": float(entry.get("points", 0)),
                     "wins": int(entry.get("wins", 0)),
@@ -1313,6 +1320,27 @@ class F1DataSource:
         except (KeyError, IndexError, ValueError):
             pass
         return 0
+
+    def fetch_season_rounds(self, season: int) -> int:
+        """How many rounds the season has: its races at Jolpica, run or not.
+
+        Jolpica numbers them as the standings number their rounds: 23 for 2026
+        (measured 2026-12-03), where ESPN's schedule lists 25 events, two of
+        them cancelled. 0 when the list cannot be had, and then nothing is
+        cached, so the next refresh asks again.
+        """
+        cache_key = f"f1_season_rounds_{season}"
+        cached = self._get_cached(cache_key, "schedule")
+        if cached is not None:
+            return cached
+        data = self._fetch_json(f"{JOLPI_BASE}/{season}.json",
+                                params={"limit": 100})
+        try:
+            rounds = len(data["MRData"]["RaceTable"]["Races"])
+        except (TypeError, KeyError):
+            return 0
+        self._set_cached(cache_key, rounds)
+        return rounds
 
     @staticmethod
     def _parse_lap_time(time_str: str) -> Optional[float]:

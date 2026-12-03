@@ -106,6 +106,9 @@ class F1ScoreboardPlugin(BasePlugin):
         self._practice_results: Dict[str, Dict] = {}  # FP1/FP2/FP3
         self._sprint: Optional[Dict] = None
         self._calendar: List[Dict] = []
+        # (season, round, rounds in the season) for the standings header and
+        # the battle cards, set by _update_standings; 0 rounds shows no count.
+        self._standings_rounds = (0, 0, 0)
         # Fingerprint of the data the scroll images were last built from, so a
         # refresh that returned identical data does not re-render them.
         self._scroll_content_sig: Optional[str] = None
@@ -720,6 +723,19 @@ class F1ScoreboardPlugin(BasePlugin):
                         driver_key="constructor_id",
                         team_key="constructor_id"))
 
+        # The standings header's "Rd N/M" and the battle cards' races left:
+        # the rounds of the season the table is from, which from 1 January
+        # until the new season has standings is last season's. Asked for here,
+        # on the update worker, so the scroll build reads it without a request.
+        # Up to 1.13.5 the count was len(self._calendar), the calendar mode's
+        # next few sessions, and the season was this year's.
+        table = self._driver_standings or self._constructor_standings
+        if table:
+            season = table[0].get("season") or datetime.now(timezone.utc).year
+            self._standings_rounds = (
+                season, self.data_source.get_latest_round(season),
+                self.data_source.fetch_season_rounds(season))
+
     # f1-live: one race stays on the wall until the next one, so the ten-row
     # result is still scrolling days after anybody wants to read it. Once a
     # race is `recent_races.podium_only_after_days` old the block drops to the
@@ -931,6 +947,9 @@ class F1ScoreboardPlugin(BasePlugin):
             "practice": self._practice_results,
             "sprint": self._sprint,
             "calendar": self._calendar,
+            # Fetched apart from the standings, so a count that arrives later
+            # than the table still rebuilds the header.
+            "standings_rounds": self._standings_rounds,
             "favorites": [self.favorite_driver, self.favorite_team],
             # Renderer toggles decide which cards exist at all.
             "flags": {name: getattr(r, name, None)
@@ -961,10 +980,10 @@ class F1ScoreboardPlugin(BasePlugin):
         is_live = self._is_live
         live_sess = self._live_session
 
-        # Round / season info (used by headers and battle card)
-        season = datetime.now(timezone.utc).year
-        round_num = self.data_source.get_latest_round(season)
-        total_rounds = len(self._calendar) if self._calendar else 24
+        # Round / season info (used by headers and battle cards), from
+        # _update_standings. 0 rounds (unknown) hides the header's round row
+        # and the battle cards' label rather than showing a wrong count.
+        season, round_num, total_rounds = self._standings_rounds
         remaining_races = max(0, total_rounds - round_num)
 
         # Championship leaders intro card (very first in Vegas scroll)
