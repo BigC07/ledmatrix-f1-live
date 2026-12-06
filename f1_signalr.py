@@ -282,27 +282,53 @@ def _current_stint(app_line: Any) -> Dict[str, Any]:
 #: code. Recorded live at Mexico City, 2026-11-01.
 _RC_CAR_RE = re.compile(r"(\d{1,2})\s*\(([A-Z]{3})\)")
 
-#: Worst first. A car keeps the most serious thing open against it, so a fresh
-#: "noted" about a second incident cannot downgrade a penalty already given.
+#: The case a stewards' message is about: the incident's own clock time, which
+#: every message of a case ends with -- "NOTED (17:04:14)", then "UNDER
+#: INVESTIGATION (17:04:14)", then "5 SECOND TIME PENALTY FOR CAR 10 (GAS) -
+#: CAUSING A COLLISION (17:04:14)", then "PENALTY SERVED - ... (17:04:14)". A
+#: track-limits case carries none and names one car. Abu Dhabi, 2026-12-06.
+_RC_CASE_RE = re.compile(r"\((\d{2}:\d{2}:\d{2})\)")
+
+#: Worst first. A car shows the most serious thing open against it, so a fresh
+#: "noted" about a second incident cannot hide a penalty still to serve.
 _INCIDENT_RANK = ("penalty", "investigating", "noted")
 
 
 def _incident_kind(text: Any) -> str:
-    """What a race-control message says has happened to a car, or "".
+    """What a race-control message does to the cars it names, or "".
 
-    The wordings, taken off the wire during the Mexico City race:
+    "noted", "investigating" and "penalty" open a case or take it further;
+    "served" and "closed" end one. The wordings, off the wire at Mexico City
+    (2026-11-01) and in Abu Dhabi's race-control log (2026-12-06):
 
-        FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 16 (LEC) - ...
+        TURN 6 INCIDENT INVOLVING CAR 63 (RUS) NOTED - CAUSING A COLLISION
         FIA STEWARDS: TURN 4 INCIDENT INVOLVING CARS 44 (HAM) AND 16 (LEC)
             UNDER INVESTIGATION (14:03:57)
-        TURN 6 INCIDENT INVOLVING CAR 63 (RUS) NOTED - CAUSING A COLLISION
+        FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 16 (LEC) - ...
+        FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 18 (STR)
+            - TRACK LIMITS
+        FIA STEWARDS: TURN 7 INCIDENT INVOLVING CAR 6 (HAD) NO FURTHER
+            ACTION - LEAVING THE TRACK AND GAINING AN ADVANTAGE (17:39:21)
+        FIA STEWARDS: TURN 7 INCIDENT INVOLVING CARS 81 (PIA) AND 44 (HAM)
+            REVIEWED NO FURTHER INVESTIGATION (17:04:19)
+        FIA STEWARDS: INCIDENT INVOLVING CAR 51 (CAM) WILL BE INVESTIGATED
+            AFTER THE RACE - ...
+
+    The endings are checked first: a served penalty names the penalty it
+    ends, so SERVED has to win over PENALTY. Nothing more is said during the
+    race about a case the stewards leave for after it, so that ends it here.
 
     A deleted lap is deliberately not one of these. "CAR 10 (GAS) LAP DELETED -
     TRACK LIMITS" is about one lap time, it is settled the moment it is
     announced rather than open against the driver, and the broadcast marks it
-    differently from the incident flag this feeds.
+    differently from the incident flag this feeds. Nor is the black and white
+    flag, a warning that opens no case.
     """
     up = str(text or "").upper()
+    if "PENALTY" in up and "SERVED" in up:
+        return "served"
+    if "NO FURTHER" in up or "WILL BE INVESTIGATED AFTER" in up:
+        return "closed"
     if "PENALTY" in up:
         return "penalty"
     if "UNDER INVESTIGATION" in up:
@@ -354,7 +380,6 @@ class SignalRLiveFeed:
                  session_types=("Race",),
                  result_types=("Practice", "Qualifying"),
                  freshness_s: int = 300,
-                 incident_ttl_s: int = 600,
                  http: Optional[requests.Session] = None,
                  now_fn: Optional[Callable[[], datetime]] = None):
         self.log = logger or logging.getLogger("f1_signalr")
@@ -362,10 +387,6 @@ class SignalRLiveFeed:
         # No fallback to the default, unlike session_types: () turns it off.
         self.result_types = {str(t).lower() for t in (result_types or ())}
         self.freshness_s = freshness_s
-        # How long a race-control incident keeps marking its driver. The
-        # stewards never send an all-clear, so without this an incident noted
-        # on lap 2 is still on the card at the flag.
-        self.incident_ttl_s = incident_ttl_s
         self.http = http or requests.Session()
         self._now = now_fn or (lambda: datetime.now(timezone.utc))
         self._lock = threading.Lock()
@@ -606,44 +627,82 @@ class SignalRLiveFeed:
         }
 
     def _incidents_locked(self) -> Dict[int, str]:
-        """Which cars race control currently has something open against.
+        """Which cars race control has a case open against, and how far on.
 
-        This is the broadcast's yellow "!" beside a driver. There is no
-        per-driver field for it anywhere in TimingData -- checked on the wire
-        during the Mexico City race, where a driver line carries only
-        BestLapTime, GapToLeader, InPit, IntervalToPositionAhead, LastLapTime,
-        Line, NumberOfLaps, PitOut, Position, RacingNumber, Retired, Sectors,
+        This is the broadcast's box beside a driver. There is no per-driver
+        field for it anywhere in TimingData -- checked on the wire during the
+        Mexico City race, where a driver line carries only BestLapTime,
+        GapToLeader, InPit, IntervalToPositionAhead, LastLapTime, Line,
+        NumberOfLaps, PitOut, Position, RacingNumber, Retired, Sectors,
         ShowPosition, Speeds, Status and Stopped. So the only source is
         RaceControlMessages, which says it in prose, and the broadcast is
         parsing the same text we are.
 
-        Each car keeps the most serious thing open against it. Entries age out
-        after `incident_ttl_s`: the stewards announce an incident but never an
-        all-clear, so nothing else would ever take the mark off.
+        Each case is followed to its end, as the broadcast does (1.16.0, the
+        owner's choice after Abu Dhabi). A penalty stays until it is served,
+        each penalty once, so a car given two keeps its mark until both are.
+        "No further action", "reviewed no further investigation" and "will be
+        investigated after the race" end a noted or investigated case, and a
+        penalty for one car of a two-car case decides it, so the other car's
+        mark goes. Nothing is timed out. Until 1.16.0 every mark was cut after
+        ten minutes, on the belief that the stewards never send an all-clear,
+        and "PENALTY SERVED" counted as a fresh penalty: at Abu Dhabi that
+        dropped LAW's unserved penalty 17 minutes before the flag and put GAS's
+        back for ten minutes after it was served.
+
+        The whole log is replayed in F1's numbering on every call, so a
+        snapshot taken mid-race gives the same marks as the deltas did.
         """
         rcm = (self._state.get("RaceControlMessages") or {}).get("Messages")
         if not rcm:
             return {}
-        msgs = list(rcm.values()) if isinstance(rcm, dict) else list(rcm)
-        now = self._now()
-        out: Dict[int, str] = {}
+        if isinstance(rcm, dict):
+            # A case's end only counts after its start: take them in F1's
+            # numbering, whatever order the deltas came in.
+            msgs = [rcm[k] for k in sorted(rcm, key=lambda k: (_int(k) is None, _int(k) or 0))]
+        else:
+            msgs = list(rcm)
+        # [case, car, kind] for each thing open, oldest first. case is the
+        # incident's clock time, or None for a case that carries none.
+        held: List[List[Any]] = []
         for m in msgs:
             if not isinstance(m, dict):
                 continue
-            text = m.get("Message")
-            kind = _incident_kind(text)
-            if not kind:
+            text = str(m.get("Message") or "")
+            step = _incident_kind(text)
+            if not step:
                 continue
-            when = _parse_utc(m.get("Utc"))
-            if when is not None and (now - when).total_seconds() > self.incident_ttl_s:
-                continue
-            for num, _code in _RC_CAR_RE.findall(str(text or "")):
-                n = _int(num)
-                if n is None:
-                    continue
-                prev = out.get(n)
-                if prev is None or _INCIDENT_RANK.index(kind) <= _INCIDENT_RANK.index(prev):
-                    out[n] = kind
+            keys = _RC_CASE_RE.findall(text)
+            case = keys[-1] if keys else None
+            cars = [n for n in (_int(num) for num, _code in _RC_CAR_RE.findall(text))
+                    if n is not None]
+            if step == "served":
+                for n in cars:
+                    owed = [h for h in held if h[1] == n and h[2] == "penalty"]
+                    if owed:
+                        # This case's penalty, or failing that the car's oldest.
+                        held.remove(([h for h in owed if h[0] == case] or owed)[0])
+            elif step == "closed":
+                held = [h for h in held
+                        if not (h[0] == case and h[2] != "penalty"
+                                and (h[1] in cars or (not cars and case is not None)))]
+            else:
+                for n in cars:
+                    mine = next((h for h in held if h[0] == case and h[1] == n
+                                 and h[2] != "penalty"), None)
+                    if mine is None:
+                        held.append([case, n, step])
+                    elif _INCIDENT_RANK.index(step) < _INCIDENT_RANK.index(mine[2]):
+                        mine[2] = step
+                if step == "penalty" and case is not None:
+                    # Decided against the cars it names; the others are clear.
+                    held = [h for h in held
+                            if not (h[0] == case and h[1] not in cars and h[2] != "penalty")]
+        out: Dict[int, str] = {}
+        for _case, n, kind in held:
+            prev = out.get(n)
+            if prev is None or _INCIDENT_RANK.index(kind) < _INCIDENT_RANK.index(prev):
+                out[n] = kind
         return out
 
     def _entries_locked(self, timed: bool) -> List[Dict[str, Any]]:
@@ -702,7 +761,7 @@ class SignalRLiveFeed:
                 "stopped": bool(line.get("Stopped")),
                 "in_pit": bool(line.get("InPit")),
                 # "penalty" | "investigating" | "noted" | "", from race
-                # control. The broadcast's yellow "!".
+                # control: the broadcast's box, red for a penalty to serve.
                 "incident": incidents.get(_int(num), ""),
             })
         out.sort(key=lambda e: e["position"])

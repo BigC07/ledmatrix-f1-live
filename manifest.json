@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.16.0",
+      "released": "2026-12-06",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "Race control's marks follow each case to its end, as the broadcast does. A penalty stays until it is served, each penalty once, and the stewards' NO FURTHER ACTION, REVIEWED NO FURTHER INVESTIGATION or WILL BE INVESTIGATED AFTER THE RACE takes a case off; a penalty for one car of a two-car incident clears the other car. Red is for a penalty only: an incident under investigation is the yellow box, like one that is only noted, as on the TV. Until now every mark was cut after ten minutes and a served penalty was read as a new one: at the 2026 Abu Dhabi GP the board dropped an unserved penalty 17 minutes before the flag and put three served ones back for ten minutes each."
+    },
     {
       "version": "1.15.0",
       "released": "2026-12-06",

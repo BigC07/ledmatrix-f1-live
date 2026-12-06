@@ -56,6 +56,10 @@ drawn for the panel, and a lapped car says so.
   driver's gap to it.
 - **Flags.** A badge on the live header: SAFETY CAR in yellow, VIRTUAL SC in a darker yellow,
   RED FLAG in red.
+- **Race control's mark.** The broadcast's box after a driver's name while the stewards have a
+  case open against that car: yellow while it is noted or under investigation, red for a penalty
+  still to serve. It comes off when the case ends: the penalty is served, the stewards take no
+  further action, or they leave it for after the race.
 - **Fastest lap.** A purple stopwatch and the lap time on the holder's row.
 - **Results between sessions.** A finished practice or qualifying stays at the front, drawn like
   the Q3 cards, until the next session goes live. Qualifying goes when its race starts.
@@ -161,6 +165,8 @@ printf WINNER > ~/LEDMatrix/plugin-repos/f1-live/alert-test
 ## Versions
 
 The short list. [CHANGELOG.md](CHANGELOG.md) has every release in full.
+
+**1.16.0** (2026-12-06): race control's marks follow each case to its end, as the broadcast does: a penalty stays until it is served, a case the stewards close comes off, and nothing is cut after ten minutes. Red is for a penalty only; an investigation is yellow, like a noted incident.
 
 **1.15.0** (2026-12-06): the live board's rows are repainted in place, on screen included, after every read of F1's feed, so a flag reaches every row within about 20 s instead of a whole pass of the board later. Needs LEDMatrix 3.8.0 or later; an older core draws the board once per pass, as before.
 

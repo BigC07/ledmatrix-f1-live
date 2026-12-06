@@ -136,12 +136,14 @@ _VSC_BADGE = (235, 185, 0)
 _SPRINT_ORANGE = (255, 120, 0)
 
 #: Race control has something open against this car: the broadcast's box with
-#: a "!" cut into it (1.14.0). Yellow with a black "!" while the stewards have
-#: only noted an incident, red with a white "!" once they investigate it or give
-#: a penalty -- the TV tower at Abu Dhabi on 2026-12-06, lap 26, HAD yellow and
-#: STR red, and the owner's pick of four mock-ups. Until then it was one thin
-#: amber "!", kept off red because red means LIVE on the rail; the owner chose
-#: the TV's red anyway, and in a box after a name it does not read as the rail.
+#: a "!" cut into it (1.14.0). Red with a white "!" for a penalty still to
+#: serve, yellow with a black "!" while the stewards have noted an incident or
+#: are investigating it -- the TV tower at Abu Dhabi on 2026-12-06, lap 26: HAD
+#: yellow while under investigation, STR red with a penalty to serve. 1.14.0
+#: drew an investigation red too; the owner's option 1 (1.16.0) keeps red for a
+#: penalty, as the TV does. Until 1.14.0 it was one thin amber "!", kept off red
+#: because red means LIVE on the rail; the owner chose the TV's red anyway, and
+#: in a box after a name it does not read as the rail.
 _INCIDENT_NOTED = (255, 230, 0)
 _INCIDENT_RED = (230, 0, 0)
 _INCIDENT_BOX_W = 8
@@ -1468,15 +1470,16 @@ class F1Renderer:
                               y1: int) -> None:
         """Race control's box on a driver row: x is its left edge, rows y0..y1
         the position number's ink, so it is the same height on every row
-        whatever size the name came out. The "!" is cut into it: unlit on the
-        yellow box, white on the red one."""
+        whatever size the name came out. Red for a penalty, yellow for
+        anything short of one. The "!" is cut into it: unlit on the yellow
+        box, white on the red one."""
         w = _INCIDENT_BOX_W
         if x + w > self.display_width or y1 - y0 < 7:
             return
-        if kind == "noted":
-            fill, glyph = _INCIDENT_NOTED, (0, 0, 0)
-        else:
+        if kind == "penalty":
             fill, glyph = _INCIDENT_RED, (255, 255, 255)
+        else:
+            fill, glyph = _INCIDENT_NOTED, (0, 0, 0)
         draw.rectangle([x, y0, x + w - 1, y1], fill=fill)
         gx = x + (w - 2) // 2
         draw.rectangle([gx, y0 + 2, gx + 1, y1 - 5], fill=glyph)

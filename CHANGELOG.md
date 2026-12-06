@@ -7,6 +7,27 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.16.0] - 2026-12-06
+
+### Fixed
+
+- **Race control's marks follow each case to its end, as the broadcast does.** Every mark was
+  cut after ten minutes, on the belief that the stewards never send an all-clear, and "PENALTY
+  SERVED" was read as a fresh penalty. At the 2026 Abu Dhabi GP that dropped an unserved penalty
+  17 minutes before the flag, put three served penalties back on the board for ten minutes each,
+  and kept four drivers marked for 7 to 9 minutes after their cases had ended. Now a penalty
+  stays until it is served, each penalty once, so a car given two keeps its mark until both are.
+  NO FURTHER ACTION, REVIEWED NO FURTHER INVESTIGATION and WILL BE INVESTIGATED AFTER THE RACE
+  take a case off, and a penalty for one car of a two-car incident decides it, so the other car's
+  mark goes. Nothing is timed out. The messages are taken in F1's own numbering, so a session
+  joined mid-race marks the same cars as one followed from the start.
+
+### Changed
+
+- **Red is for a penalty only.** An incident under investigation is the yellow box now, like one
+  that is only noted: at Abu Dhabi the TV had a driver under investigation in yellow, beside one
+  with a penalty in red. 1.14.0 drew an investigation red.
+
 ## [1.15.0] - 2026-12-06
 
 ### Fixed
