@@ -7,6 +7,15 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.14.1] - 2026-12-06
+
+### Fixed
+
+- **The race card stops saying RACE LIVE when the race is over.** 1.14.0 took ESPN's word that
+  the race was running, and the schedule is cached for six hours, so after the flag the card would
+  have kept saying RACE LIVE for hours. A race being run now has its card only while the live
+  board is up. The board goes about five minutes after the flag, and the card goes with it.
+
 ## [1.14.0] - 2026-12-06
 
 ### Changed

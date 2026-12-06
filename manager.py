@@ -1330,9 +1330,32 @@ class F1ScoreboardPlugin(BasePlugin):
 
         return upcoming
 
+    def _upcoming_for_display(self) -> Optional[Dict]:
+        """The upcoming race with a fresh countdown, or None when there is no
+        card to show.
+
+        f1-live (1.14.1): a race being run (nothing to count down to, ESPN's
+        race session "in") has its card, which says RACE LIVE, only while the
+        live board is up. The board is the plugin's own word on a race running
+        and goes about five minutes after the flag; ESPN's status cannot be
+        trusted for that, because the schedule is cached for six hours. At Abu
+        Dhabi on 2026-12-06 the copy fetched at 08:07 said "in", and 1.14.0
+        would have said RACE LIVE until the four-hour guard ran out at 12:00.
+        """
+        if not self._upcoming_race:
+            return None
+        upcoming = self._enrich_upcoming_with_countdown(self._upcoming_race)
+        running = any(s.get("type_abbr") == "Race" and s.get("status_state") == "in"
+                      for s in upcoming.get("sessions") or [])
+        if (upcoming.get("countdown_seconds") is None and running
+                and not getattr(self, "_vegas_live_race_cards", None)):
+            return None
+        return upcoming
+
     def _display_upcoming(self, force_clear: bool) -> bool:
         """Display the upcoming race card (static)."""
-        if not self._upcoming_race:
+        upcoming = self._upcoming_for_display()
+        if upcoming is None:
             return False
 
         if force_clear:
@@ -1342,7 +1365,6 @@ class F1ScoreboardPlugin(BasePlugin):
                           (0, 0, 0)),
                 (0, 0))
 
-        upcoming = self._enrich_upcoming_with_countdown(self._upcoming_race)
         card = self.renderer.render_upcoming_race(upcoming)
         self.display_manager.image.paste(card, (0, 0))
         self.display_manager.update_display()
@@ -1731,12 +1753,12 @@ class F1ScoreboardPlugin(BasePlugin):
             return list(self._vegas_live_race_cards)
 
         if section == "upcoming":
-            if not self._upcoming_race:
+            upcoming = self._upcoming_for_display()
+            if upcoming is None:
                 return []
             # Rendered per call, not taken from a prepared mode, so the
             # countdown is current every time the marquee rebuilds the strip.
-            images = [self._scroll_renderer.render_upcoming_race(
-                self._enrich_upcoming_with_countdown(self._upcoming_race))]
+            images = [self._scroll_renderer.render_upcoming_race(upcoming)]
             if self._scroll_renderer.show_circuit_info:
                 images.append(self._scroll_renderer.render_circuit_info_card(
                     self._upcoming_race))

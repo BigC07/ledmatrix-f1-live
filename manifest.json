@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.14.1",
+      "released": "2026-12-06",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "The race card stops saying RACE LIVE when the race is over. 1.14.0 took ESPN's word that a race was running, and the schedule is cached for six hours, so after the flag the card would have kept saying RACE LIVE for hours. A race being run now has its card only while the live board is up; the board goes about five minutes after the flag, and the card with it."
+    },
     {
       "version": "1.14.0",
       "released": "2026-12-06",
