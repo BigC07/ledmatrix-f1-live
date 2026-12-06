@@ -64,11 +64,12 @@ drawn for the panel, and a lapped car says so.
 - **Small-panel readability.** Race rows with the full surname, bigger times (5x8), cleaner team
   logos, and drawn logos for Cadillac and for Audi (red rings) in place of the Sauber K.
 
-Two things need small changes to the LEDMatrix core that are not part of this plugin: cards that
+One thing needs a small change to the LEDMatrix core that is not part of this plugin: cards that
 jump into the scroll just ahead of the screen (the flag and winner cards, offered through
-`get_vegas_alert()`), and cards already in the scroll being repainted as the order changes.
-Without them the plugin still works: flags show on the live header only, the winner card is not
-shown (the podium is), and the live board is as old as the scroll's prefetch.
+`get_vegas_alert()`). Without it the plugin still works: flags show on the live board itself, and
+the winner card is not shown (the podium is). Repainting the live board while it crosses the panel
+needs no change: since 1.15.0 its rows are the core's own live elements (LEDMatrix 3.8.0 and
+later). On an older core the board is as old as the scroll's prefetch.
 
 ## How fresh it is
 
@@ -91,9 +92,10 @@ shown (the podium is), and the live board is as old as the scroll's prefetch.
 - **On the wall**, the rest is LEDMatrix's Vegas scroll, which fetches a plugin's cards shortly
   before they scroll on. With `plugins_per_cycle: 1`, cards are about 40 s old when they pass, and
   a change that comes while other plugins are on screen waits for F1's next turn. A long live board
-  crosses the screen over a minute or more. Without the core change that repaints cards already in
-  the scroll, the 2026 Spanish GP's live board ran about a lap behind the TV broadcast on a 256×32
-  wall; with it, its rows were 10 to 45 s old.
+  crosses the screen over a minute or more, so since 1.15.0 its rows are repainted in place after
+  every read, on screen included (LEDMatrix 3.8.0 and later): a row is at most one read old, 20 to
+  25 s with the default `live.poll_interval`, plus the feed's own 2 to 7 s. Drawn once per pass, the 2026 Spanish GP's board ran about a lap behind
+  the TV broadcast on a 256×32 wall.
 
 ## Where the data comes from
 
@@ -159,6 +161,12 @@ printf WINNER > ~/LEDMatrix/plugin-repos/f1-live/alert-test
 ## Versions
 
 The short list. [CHANGELOG.md](CHANGELOG.md) has every release in full.
+
+**1.15.0** (2026-12-06): the live board's rows are repainted in place, on screen included, after every read of F1's feed, so a flag reaches every row within about 20 s instead of a whole pass of the board later. Needs LEDMatrix 3.8.0 or later; an older core draws the board once per pass, as before.
+
+**1.14.1** (2026-12-06): the race card stops saying RACE LIVE when the race is over.
+
+**1.14.0** (2026-12-06): race control's mark is the broadcast's box after the driver's name, yellow while an incident is only noted and red once it is investigated or penalised; the race card says RACE LIVE while its race is being run.
 
 **1.13.6** (2026-12-03): the standings header's "Rd N/M" and the battle cards' races left count the season's rounds, not the calendar's next few sessions.
 

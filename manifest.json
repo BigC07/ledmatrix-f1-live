@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.15.0",
+      "released": "2026-12-06",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "The live board's rows are repainted in place. A flag, an overtake or a new gap now reaches the rows already crossing the panel at the plugin's next read of F1's feed, about 20 s, instead of waiting for the board to come round again: at the 2026 Abu Dhabi GP a virtual safety car's yellow rail stayed on the rows for a whole pass after it had ended. Needs LEDMatrix 3.8.0 or later, whose live Vegas elements do the repainting; an older core draws the board once per pass, as before."
+    },
     {
       "version": "1.14.1",
       "released": "2026-12-06",

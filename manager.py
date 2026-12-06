@@ -18,6 +18,14 @@ from PIL import Image
 
 from src.plugin_system.base_plugin import BasePlugin, VegasDisplayMode
 
+# f1-live 1.15.0: the live board as upstream live elements (core 3.8.0+), so its
+# rows are repainted in place; see get_vegas_elements(). A core older than 3.8.0
+# never asks for elements and gets get_vegas_content() as always.
+try:
+    from src.plugin_system.vegas_elements import VegasElement
+except ImportError:  # core older than 3.8.0
+    VegasElement = None
+
 from f1_data import F1DataSource
 from f1_live import (LiveRaceFeed, fastest_lap_code, live_header_title,
                      live_row_from_entry)
@@ -1954,23 +1962,89 @@ class F1ScoreboardPlugin(BasePlugin):
             emitted.append("last_session")
             if str((self._last_session or {}).get("session_type") or "").lower() == "qualifying":
                 seen.add("qualifying")
+        for section, chunk in self._vegas_sections_after(seen):
+            emitted.append(section)
+            images.extend(chunk)
+        if images:
+            self.logger.info("vegas emit %s (%d images)",
+                             ",".join(emitted), len(images))
+
+        return images if images else None
+
+    def _vegas_sections_after(self, seen: set) -> List[tuple]:
+        """The configured sections after whatever leads the block, as
+        (section, images) in the user's order. ``seen`` names the ones already
+        covered and is added to. Shared by get_vegas_content() and
+        get_vegas_elements(), so both compose the same block.
+        """
         # f1-live: results older than the newest weekend under way (or just
         # done) go -- last weekend's qualifying and race once FP1 of the
         # next one starts, and they do not come back after it.
         seen.update(self._stale_sections())
+        out = []
         for section in self._vegas_sections():
             if section in seen:
                 continue
             seen.add(section)
             chunk = self._vegas_section_images(section)
             if chunk:
-                emitted.append(section)
-                images.extend(chunk)
-        if images:
-            self.logger.info("vegas emit %s (%d images)",
-                             ",".join(emitted), len(images))
+                out.append((section, chunk))
+        return out
 
-        return images if images else None
+    def get_vegas_elements(self) -> Optional[List[Any]]:
+        """f1-live 1.15.0: the live board as live elements, repainted in place.
+
+        Continuous Vegas draws a plugin's block once, a block ahead of the
+        screen, and nothing redraws it while it scrolls. Until core 3.8.0 the
+        repo's patch_core_vegas_card_refresh.py repainted the board's rows by
+        position as they came up; 3.8.0 (here 2026-10-03) brought upstream's
+        live elements, the patch was retired as superseded -- and this plugin
+        did not implement them, so its half was lost. At Abu Dhabi on
+        2026-12-06 a virtual safety car reached the rows only when the strip
+        started over from the leader, and its yellow rail stayed on P6 onward
+        after it had ended ("Vsc is off but it still showing on the wall").
+
+        While the board is up, its header and rows go out as live elements
+        keyed by their slot on the board -- "live:header", then "live:row:1"
+        to "live:row:N" -- and the core, after every update() (one live poll,
+        live.poll_interval), compares each with what its strip holds and swaps
+        the changed ones in place, on screen included: a flag reaches every
+        row, an overtake the two slots it changed. Keyed by slot, as the
+        retired patch matched them, and not by driver: the board is a table
+        of positions, and a key per driver would put a driver's fresh row back
+        in the old slot after an overtake. The sections after the board
+        follow as plain content, exactly as get_vegas_content() emits them.
+
+        No ``version``: the cards are rebuilt as new images whenever the board
+        changes, and comparing the pixels of a dozen 128x32 cards costs the
+        core less than keeping a version honest would cost here.
+
+        With no board -- after the flag, between sessions -- None, and the
+        core uses get_vegas_content() exactly as before. That also keeps the
+        podium's winner-card count, which get_vegas_content() spends once per
+        block, away from the core's frequent redraw calls.
+        """
+        board = self._vegas_live_race_cards
+        if VegasElement is None or not board:
+            self._vegas_elements_shape = None
+            return None
+        board = list(board)
+        elements = [VegasElement(key="live:header" if i == 0 else "live:row:%d" % i,
+                                 image=card)
+                    for i, card in enumerate(board)]
+        sections = self._vegas_sections_after({"live_race", "last_race"})
+        for section, chunk in sections:
+            elements.extend(VegasElement(key="%s:%d" % (section, j), image=card, live=False)
+                            for j, card in enumerate(chunk))
+        # Called after every update while the board is in the strip, so it
+        # logs only when the block's shape changes.
+        shape = (len(board), tuple((s, len(c)) for s, c in sections))
+        if shape != getattr(self, "_vegas_elements_shape", None):
+            self._vegas_elements_shape = shape
+            self.logger.info(
+                "vegas elements: live board, %d card(s) repainted in place%s",
+                len(board), "".join(", then %s (%d)" % (s, len(c)) for s, c in sections))
+        return elements
 
     def get_vegas_content_type(self) -> str:
         """Return multi for scrolling content."""

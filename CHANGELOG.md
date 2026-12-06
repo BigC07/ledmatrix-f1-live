@@ -7,6 +7,19 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.15.0] - 2026-12-06
+
+### Fixed
+
+- **The live board's rows are repainted in place.** The marquee draws a block once, as it comes
+  up, and nothing redrew the board while it crossed the panel: at the 2026 Abu Dhabi GP a virtual
+  safety car reached the rows only when the board came round again, and its yellow rail stayed on
+  them for a whole pass after it had ended. The board's header and rows are now live elements
+  (LEDMatrix 3.8.0 and later), keyed by their place on the board, so after each read of F1's feed
+  (`live.poll_interval`, 20 s by default) the core swaps every row that changed where it stands,
+  on screen included: a flag reaches every row, an overtake the two places it changed. On an
+  older core the board is drawn once per pass, as before.
+
 ## [1.14.1] - 2026-12-06
 
 ### Fixed
