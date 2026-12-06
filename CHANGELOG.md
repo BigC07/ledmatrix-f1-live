@@ -7,6 +7,25 @@ before the fork are not repeated here.
 Dates are the day the version was published. Settings named here are described in
 [README.md](README.md).
 
+## [1.14.0] - 2026-12-06
+
+### Changed
+
+- **Race control's mark is the broadcast's box.** A driver the stewards have something open
+  against gets a box right after the name, as on the TV's timing tower and as tall as the
+  position number: yellow with a black "!" while the incident has only been noted, red with a
+  white "!" once it is under investigation or a penalty is given. Until now it was one thin amber
+  "!" for all three. A long surname steps down a size to leave the box its room.
+
+### Fixed
+
+- **The race card says RACE LIVE while its race is being run.** In the last race of a weekend
+  there is no session left to count down to, so the card showed only the country and the city.
+  In the season's last race the card lived on only as a stale copy, and a restart lost it. The
+  race being run now keeps the card, and its countdown slot says RACE LIVE.
+- **After the season's last race the card leaves the wall** instead of showing that race with
+  nothing to count, until the new season's calendar is read.
+
 ## [1.13.6] - 2026-12-03
 
 ### Fixed

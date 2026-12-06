@@ -1,7 +1,7 @@
 {
   "id": "f1-live",
   "name": "F1 Live",
-  "version": "1.13.6",
+  "version": "1.14.0",
   "author": "BigC07",
   "class_name": "F1ScoreboardPlugin",
   "entry_point": "manager.py",
@@ -29,6 +29,12 @@
     "f1_live_calendar"
   ],
   "versions": [
+    {
+      "version": "1.14.0",
+      "released": "2026-12-06",
+      "ledmatrix_min_version": "2.0.0",
+      "notes": "Race control's mark is the broadcast's box: right after the driver's name, as tall as the position number, yellow with a black \"!\" while the stewards have only noted an incident, red with a white \"!\" once they investigate it or give a penalty. It was one thin amber \"!\" for all three. A long surname steps down a size to leave the box its room. The race card says RACE LIVE while its race is being run: in the last race of a weekend there was no session left to count down to, so the card showed only the country and the city, and in the season's last race a restart lost it. After the season's last race the card leaves the wall instead of showing that race with nothing to count, until the new season's calendar is read."
+    },
     {
       "version": "1.13.6",
       "released": "2026-12-03",
@@ -174,7 +180,7 @@
       "notes": "The first release under its own name and repository, by BigC07: a fork of ChuckBuilds' F1 Scoreboard 1.8.6, maintained since 2026-09-07. Live timing from F1's own feed: live boards for the race, qualifying and practice, with the interval to the car ahead, places gained, and lapped and retired cars; red flag, safety car and virtual safety car on the live header; a purple stopwatch and the lap time for the fastest lap. After a race, a chequered winner card and the podium until the official result is published. A finished practice or qualifying stays on the ticker until the next session, and qualifying leaves when its race starts. Race rows with the full surname, 5x8 times, cleaner team logos, and drawn logos for Cadillac and Audi. Cards jumping into the scroll (the flag and winner cards) and cards repainted while they scroll need two small LEDMatrix core patches; without them the rest works."
     }
   ],
-  "last_updated": "2026-12-03",
+  "last_updated": "2026-12-06",
   "stars": 0,
   "downloads": 0,
   "verified": false,

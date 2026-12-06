@@ -809,8 +809,6 @@ class F1ScoreboardPlugin(BasePlugin):
             return
 
         upcoming = self.data_source.get_upcoming_race()
-        if upcoming:
-            self._upcoming_race = upcoming
         # f1-live: the whole schedule, for _stale_sections(). The data
         # source caches it and get_upcoming_race() has just read it, so
         # this costs no request; a failure keeps the last good copy.
@@ -818,6 +816,16 @@ class F1ScoreboardPlugin(BasePlugin):
             events = self.data_source.fetch_schedule()
         except Exception:
             events = None
+        if upcoming:
+            self._upcoming_race = upcoming
+        elif events:
+            # f1-live (1.14.0): the schedule answered and has no race left to
+            # run or running -- after the season's last race. Keeping the last
+            # copy left that race's card up with nothing to count down to, and
+            # now that a running race's card says RACE LIVE it would have said
+            # so until the schedule's season rolled over. Only a failed fetch
+            # keeps the last good copy.
+            self._upcoming_race = None
         if events:
             self._schedule_events = events
 

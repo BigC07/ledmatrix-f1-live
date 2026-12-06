@@ -350,6 +350,7 @@ class F1DataSource:
             return None
 
         now = datetime.now(timezone.utc)
+        running = None
 
         for event in events:
             # Find the Race session
@@ -361,6 +362,16 @@ class F1DataSource:
 
             if not race_session:
                 continue
+
+            # f1-live (1.14.0): a race being run now is kept in reserve. ESPN
+            # marks it "in", and this used to want "pre" only, so in the
+            # season's last race there was no upcoming race at all: the card
+            # lived on as a stale copy with nothing to count, and a restart
+            # lost it. Four hours from the start, so a status ESPN never
+            # closes cannot hold it for ever.
+            if (running is None and race_session.get("status_state") == "in"
+                    and self._started_within(race_session, now, hours=4)):
+                running = event
 
             # Check if race hasn't happened yet
             if race_session.get("status_state") == "pre":
@@ -385,7 +396,20 @@ class F1DataSource:
                     "next_session_type": next_session_type,
                 }
 
+        # No race left to come: the one being run, whose card says RACE LIVE
+        # (F1Renderer._countdown_text). Mid-season the next race wins above.
+        if running is not None:
+            return {**running, "countdown_seconds": None, "next_session_type": None}
         return None
+
+    @staticmethod
+    def _started_within(session: Dict, now: datetime, hours: float) -> bool:
+        """True when the session started no more than `hours` ago."""
+        try:
+            start = datetime.fromisoformat(str(session.get("date") or "").replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            return False
+        return now - timedelta(hours=hours) <= start <= now
 
     def _get_next_session(self, event: Dict,
                           now: datetime) -> Optional[Dict]:

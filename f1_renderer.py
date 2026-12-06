@@ -135,12 +135,16 @@ _VSC_BADGE = (235, 185, 0)
 # as well as a 256px one.
 _SPRINT_ORANGE = (255, 120, 0)
 
-#: Race control has something open against this car -- the broadcast's yellow
-#: "!". Amber, the same the football odds patch uses for "not trading", and
-#: deliberately not red: red already means LIVE on these cards, on the rail and
-#: on the badge, and a second meaning for it is unreadable on a driver row.
-#: Distinct from _SPRINT_ORANGE, which colours the rail rather than a glyph.
-_INCIDENT_AMBER = (255, 170, 0)
+#: Race control has something open against this car: the broadcast's box with
+#: a "!" cut into it (1.14.0). Yellow with a black "!" while the stewards have
+#: only noted an incident, red with a white "!" once they investigate it or give
+#: a penalty -- the TV tower at Abu Dhabi on 2026-12-06, lap 26, HAD yellow and
+#: STR red, and the owner's pick of four mock-ups. Until then it was one thin
+#: amber "!", kept off red because red means LIVE on the rail; the owner chose
+#: the TV's red anyway, and in a box after a name it does not read as the rail.
+_INCIDENT_NOTED = (255, 230, 0)
+_INCIDENT_RED = (230, 0, 0)
+_INCIDENT_BOX_W = 8
 _SPRINT_BAR = (35, 14, 0)
 
 # f1-live: the flag colours the rail, on every card in the live block
@@ -1460,6 +1464,24 @@ class F1Renderer:
     _FL_ICON = ("..#..", ".###.", ".###.", "#####", "#####", "#####", ".###.")
     _FL_HAND = ((2, 3), (2, 4), (3, 4))
 
+    def _draw_incident_marker(self, draw, kind: str, x: int, y0: int,
+                              y1: int) -> None:
+        """Race control's box on a driver row: x is its left edge, rows y0..y1
+        the position number's ink, so it is the same height on every row
+        whatever size the name came out. The "!" is cut into it: unlit on the
+        yellow box, white on the red one."""
+        w = _INCIDENT_BOX_W
+        if x + w > self.display_width or y1 - y0 < 7:
+            return
+        if kind == "noted":
+            fill, glyph = _INCIDENT_NOTED, (0, 0, 0)
+        else:
+            fill, glyph = _INCIDENT_RED, (255, 255, 255)
+        draw.rectangle([x, y0, x + w - 1, y1], fill=fill)
+        gx = x + (w - 2) // 2
+        draw.rectangle([gx, y0 + 2, gx + 1, y1 - 5], fill=glyph)
+        draw.rectangle([gx, y1 - 3, gx + 1, y1 - 2], fill=glyph)
+
     def _draw_fastest_lap(self, draw, x: int, y: int, right_limit: int,
                           lap_time: str, font) -> None:
         """The stopwatch at (x, y), then the lap time if it fits before
@@ -1583,6 +1605,10 @@ class F1Renderer:
                        and self._tyre_colour(entry) is not None)
         if beside_logo:
             content_max_x -= len(self._TYRE_RING_BIG[0]) + 2
+        # The same for race control's box: the name gives it room, stepping
+        # down a size if it must (in the mock-ups VERSTAPPEN ran into the badge).
+        if entry.get("incident"):
+            content_max_x -= _INCIDENT_BOX_W + 4
 
         pos_font = self._race_position_font()
         pos_text = "P%s" % entry.get("position", "?")
@@ -1613,6 +1639,7 @@ class F1Renderer:
         # was meant to replace. font.getmask().getbbox() gives the true extent:
         # "P4" inks rows 2-11 of its box, "NORRIS" rows 1-7 of its own.
         name_y = top + max(0, ph - self._th(draw, "A", name_font))
+        pos_ink = None
         try:
             pos_ink = pos_font.getmask(pos_text, mode="1").getbbox()
             name_ink = name_font.getmask(name, mode="1").getbbox()
@@ -1626,21 +1653,18 @@ class F1Renderer:
         # before the letters are.
         self._draw_text_outlined(draw, (px, name_y), name, name_font, fill=tc)
 
-        # Race control's "!" just past the name, where the broadcast tower puts
-        # it. The name keeps the team colour: the marker is an extra glyph
-        # rather than a recolour, because the colour already means the team.
-        # One amber for all three states -- a penalty, an investigation and a
-        # noted incident are the same "the stewards are looking at this car" at
-        # a glance, and the row has no width for three symbols.
+        # Race control's box just past the name, as on the broadcast tower. The
+        # name keeps the team colour: the box is an extra mark rather than a
+        # recolour, because the colour already means the team. Two colours, as
+        # the TV has them: yellow for noted, red for investigated or penalised.
         if entry.get("incident"):
             nw = self._tw(draw, name, name_font)
-            nh = self._th(draw, "A", name_font)
-            mx = px + nw + 4
-            if mx + 1 < self.display_width:
-                draw.rectangle([mx, name_y, mx + 1, name_y + nh - 4],
-                               fill=_INCIDENT_AMBER)
-                draw.rectangle([mx, name_y + nh - 2, mx + 1, name_y + nh - 1],
-                               fill=_INCIDENT_AMBER)
+            if pos_ink:
+                y0, y1 = top + pos_ink[1], top + pos_ink[3] - 1
+            else:
+                y0, y1 = name_y, name_y + self._th(draw, "A", name_font) - 1
+            self._draw_incident_marker(draw, str(entry.get("incident")),
+                                       px + nw + 3, y0, y1)
 
         # Line 2 left: time for the winner, gap for the rest. A driver who was
         # lapped or retired gets the reason instead -- their "gap" is a figure
@@ -2447,7 +2471,16 @@ class F1Renderer:
         matter, so they stay. Under an hour it becomes a word.
         """
         countdown = race.get("countdown_seconds")
-        if countdown is None or countdown < 0:
+        if countdown is None:
+            # Nothing left to count down to because this race is being run:
+            # the last session of the weekend, and at Abu Dhabi of the season.
+            # The slot was blank and the card half empty (2026-12-06, the
+            # owner's pick "3" of three mock-ups).
+            if any(s.get("type_abbr") == "Race" and s.get("status_state") == "in"
+                   for s in race.get("sessions") or []):
+                return "RACE LIVE", (235, 235, 0)
+            return None
+        if countdown < 0:
             return None
         if countdown < 3600:
             labels = {"Race": "RACE DAY!", "Qual": "QUALIFYING", "FP1": "FP1 SOON",
